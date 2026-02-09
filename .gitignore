@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# YOLOv8
+runs/
+*.pt
+
+# Datos de la App (NUESTRO CAMBIO)
+capturas_infracciones/
+
+# IDEs
+.vscode/
+.idea/
+.DS_Store
