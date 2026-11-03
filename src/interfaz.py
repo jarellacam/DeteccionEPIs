@@ -6,7 +6,6 @@ import os
 import threading
 from datetime import datetime
 from ultralytics import YOLO
-from PIL import Image
 
 st.set_page_config(
     page_title= "EPI Detector",
@@ -69,8 +68,8 @@ def procesar_frame(frame,modelo, config, filtro_clases):
             if "man" in label_lower or "person" in label_lower:
                 conts["Person"] += 1
                 color = (255, 0, 0) # Azul para personas
-            
-            if any(x in label_lower for x in ["helmet", "kask", "hard-hat"]):
+
+            elif any(x in label_lower for x in ["helmet", "kask", "hard-hat"]):
                 conts["Helmet"] += 1
                 color = (0, 255, 0) # Verde para cascos
                 
@@ -117,10 +116,11 @@ def main():
     # Cargamos el modelo
     modelo = cargar_modelo(RUTA_MODELO)
     if not modelo:
-        st.warning(f"No se encontró el modelo en {RUTA_MODELO}")
+        st.warning(f"No se encontró el modelo en {RUTA_MODELO}. Genera best.pt con el notebook de entrenamiento y cópialo en models/.")
+        st.stop()
         
     # Controles
-    config = st.sidebar.slider("Umbral de Confianza", 0.0, 1.0, 0.45, 0.05)
+    config = st.sidebar.slider("Umbral de Confianza", 0.0, 1.0, 0.30, 0.05)
 
     # Sacamos el nombre de las clases del modelo
     nombre_clases = list(modelo.names.values())
@@ -185,14 +185,12 @@ def main():
                         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
                         ruta_foto = f"capturas_infracciones/infraccion_{timestamp}.jpg"
                         
-                        # Guardamos la imagen en el disco
-                        exito = cv2.imwrite(ruta_foto, frame_procesado)
-                        
-                        if exito:
-                            st.session_state.total_infracciones += 1
-                            st.session_state.ultima_captura = ahora
-                            # Aviso visual rápido de que se ha guardado
-                            st.toast(f"Captura guardada #{st.session_state.total_infracciones}")
+                        # Guardamos la imagen en un hilo secundario para no ralentizar el vídeo
+                        threading.Thread(target=cv2.imwrite, args=(ruta_foto, frame_procesado.copy()), daemon=True).start()
+                        st.session_state.total_infracciones += 1
+                        st.session_state.ultima_captura = ahora
+                        # Aviso visual rápido de que se ha guardado
+                        st.toast(f"Captura guardada #{st.session_state.total_infracciones}")
                 else:
                     st_alerta.success("ZONA SEGURA")
 
@@ -203,7 +201,7 @@ def main():
             st.subheader("📊 Resumen de la Sesión")
             c1, c2 = st.columns(2)
             c1.metric("Total Infracciones Capturadas", st.session_state.total_infracciones)
-            c2.write(f"Las imágenes se encuentran en la carpeta: `capturas_infracciones/` dentro de su proyecto.")
+            c2.write("Las imágenes se encuentran en la carpeta: `capturas_infracciones/` dentro de su proyecto.")
 
 if __name__ == "__main__":
     main()
